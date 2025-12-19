@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Genshin ChitChat</title>
+    
+    <!-- Libraries -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/history@5/umd/history.development.js"></script>
+    <script src="https://unpkg.com/react-router@6.3.0/umd/react-router.development.js"></script>
+    <script src="https://unpkg.com/react-router-dom@6.3.0/umd/react-router-dom.development.js"></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <!-- Tailwind & Fonts -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+
+    <!-- Config -->
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            colors: {
+              primary: "#2b8cee", 
+              "primary-dark": "#1d6bc4", // Darker shade for hover states
+              "background-light": "#f3f4f6", 
+              "background-dark": "#0f172a", 
+              "card-light": "#ffffff",
+              "card-dark": "#1e293b", 
+              "input-light": "#e5e7eb",
+              "input-dark": "#334155", 
+              "text-main-light": "#111827",
+              "text-main-dark": "#f8fafc",
+              "text-sub-light": "#6b7280",
+              "text-sub-dark": "#94a3b8",
+              "surface-light": "#FFFFFF",
+              "surface-dark": "#1e293b",
+            },
+            fontFamily: {
+              display: ["Be Vietnam Pro", "sans-serif"],
+              sans: ["Be Vietnam Pro", "sans-serif"], // Override defaults
+            },
+            borderRadius: {
+              DEFAULT: "0.375rem", // Tailwind rounded-md
+              md: "0.375rem",
+              xl: "0.75rem",
+              '2xl': '1rem',
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        body {
+            min-height: max(884px, 100dvh);
+            font-family: 'Be Vietnam Pro', sans-serif;
+        }
+        /* Chat bubbles specific overrides if needed */
+        .scrollbar-hide::-webkit-scrollbar {
+            display: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background-light dark:bg-background-dark text-text-main-light dark:text-text-main-dark min-h-screen transition-colors duration-200 antialiased selection:bg-primary selection:text-white overflow-hidden">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { createRoot } = ReactDOM;
+        const { MemoryRouter, Routes, Route, Link, useNavigate } = ReactRouterDOM;
+
+        // --- Data Mock ---
+        const ALBEDO_DATA = {
+            id: 'albedo',
+            name: 'Albedo',
+            region: 'Mondstadt',
+            element: 'Geo',
+            avatar: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCbaVKEeQP7ICcDjY54aQCGfa_1ImkiFqEykr-4c7WS_4YNy4XebQMP2FBH2XiuJnpt1Xvs-aUTKegCUPemZgZeacoueaTBtuzYswVMckJAvLuZhhJHrrl-Zxf9V6-ailIN1X0mbeauAUgN8cy2jSf0uzfjJFjF_ElLPial-EJJODGrHXrpeheZmV4FwUMiXp3vyHJ19HTOwp5O_sCvDmmeiAwfaQ02bAUlmzTaUdOyS4mYe900NbZ3fihlIjPL9WALmz6lQjeisJY',
+            largeImg: 'https://lh3.googleusercontent.com/aida-public/AB6AXuC1QnQ0czYS37CMYbaStEHQX8uEeAZ3B0qorU8YiTVSVHjnJ212EA4OfZjIlmoFooxwXlq5Rj1FphQLulEaKa6WRBSX94y65TAnmiprqyhJN91-N-sazfdOIQDA90o5ZFUUy4XQEek-xe1X60sGnNRNhhcxoDv0iajEM59nyTcRFWjxdoji063JowUjcqD9-T21NpYOuayWtdRoHcqbSDKOatHEiX-9JpRFmh26a3O2FacKsu1MsQkOqRfwFHl0v98iEDSZE55MyUo',
+            desc: 'Shall we explore the mysteries...',
+            longDesc: 'A genius known as the Kreideprinz, he is the Chief Alchemist and Captain of the Investigation Team of the Knights of Favonius. He holds infinite curiosity towards the world and everything in it.',
+            bgPoints: [
+                'Chief Alchemist of the Knights of Favonius.',
+                'Spends most of his time in Dragonspine conducting research.',
+                'Takes care of Klee and is viewed as an older brother figure.'
+            ]
+        };
+
+        const CHARACTERS = [
+            { id: 'alhaitham', name: 'Alhaitham', region: 'Sumeru', element: 'Dendro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAfWt1-nOCYXTXWPG6b_VIL0E2j5YKnrCJSt7eJ5Rq2r5TaAkfJ--9lOACuFJD22ngOQmwgzsCRA0-GXVw7J0xdDfxt-1iUGg4t4hinMeCSfjua4Uy5sLUyby6usJ-UeTcDm00xlSXKSH7h7j5KB5TR42Qicp_lzl18gu5rQhAkmLzWd5zWkefyyppdoq5dD9w3OUeGOaFS9FKWxvUr7VLy4rEQ87IzGrbWMc2op2AeeUuZ2-PRzrZnhqfmDzFoWtmjxoIYcB48xoM' },
+            { id: 'aloy', name: 'Aloy', region: 'None', element: 'Cryo', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDIaKy5xvdXPcTj9NprHJIjtQxlisKyLyA0AfxsFp_zjWGp9NsDDmK3rSw93-Jgb7u560jer03t8xCMeLmDnzvtLZ4aMvI8nFL6hGojXLu5PoHX11cvwEpf6lVnTqPr3rJdwApsB1iL0rZ-PbRBWZaRE0E_Ta7n7sFqbT94MTHdNohO2eKQFvWhBp-X3gvFQ4pqhfNQewfqmL8xTgf50-x6zWFAZacWRhmQ0HcTwUZFsgJGjKrbWWQEXREEDdz_pGnqUx3IfOt5hmk' },
+            { id: 'amber', name: 'Amber', region: 'Mondstadt', element: 'Pyro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuChumG9wxdE9mI6pd8pIBQlbzaRK86LymYHrlFJRyp0WTQLCkkY-2lksYdut4ZLlssEYSZiI2GeAfzvbNKcCCVxTbnDCJdtwYgq-jCSv0hmttZjWj0jvGwYGFDWTGNqdJRdozRaaJgPDFkpVw-xZengv804IWEShFYTUl3OhKPF0iOIvsnT2KQAjz3OhdMi_t9rD9XJdUXSbZTZP0dBgsSpwV6Kw9sIF2PMwlnuYWLx7chAq_mxYSxkN9umO04paDaR5vn_4R3LKvk' },
+            { id: 'itto', name: 'Arataki Itto', region: 'Inazuma', element: 'Geo', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCyuce-M59BYtpNNFeKcencASFzfdqWOm04oR-foFG-bxwkYu4AR89TbeZu1L03A3Bad8TMGqYWPyDzwHfryGVQSmzF-sehcObE5l5MQ5jCzHu6qbAQanwyVsBwrglWZ2GNhBf5AIqKWMxpIktF0JONPDzrmt-DXJtGevhJVTssBMUCYBW8heL-_VRH1JBgn332VkQgAE4zD0CAF683I7xeGcVHvapUjt0-U3vQooBUwL9KS7WGJO9gmWbAh0hkYj9vbByLAzpsL_s' },
+            { id: 'arlecchino', name: 'Arlecchino', region: 'Snezhnaya', element: 'Pyro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAEywpWYzef98LLE_Y3exVO60BvdivXpWdlyvDZS8EPwyXEpGZC-rb7uJFVPryjOxZhidAOHb-z2gN2ZhA31gUBbZn33Il6wALoJl9osy2o1ytjfb9bwDHz8JVlGhjE93c0c6WeF325En2Ws30sfQrpVc5l9hbBhrlrO6tlEmhrbl8BvYXdg5UCGn9tIHK0_7NG8NJYj77bhQb_PCKBPphnmYD-j3N5NXXIuR_8HlQAY2ANyUj1o_3B4elwQU4Zp07ZZiufL_9EHI4' },
+            { id: 'baizhu', name: 'Baizhu', region: 'Liyue', element: 'Dendro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuChO1WcysC_g92az11zb_VXtovDCqVbCnqizxwcHwdzbqU8G1eDBEeXaegJjX7TFo6u3GU-1CyAMfNdt2uydpqnZCaDruFSFS5h18eSn1BR6oHJGPzA5RUwl7j-Rd-xLBty_QaCwvTxVl-HN4chbSCcA8_vWrwe58zxWjEbMiby7OOYNrUdygFSuBqFcwKGTIYYZbBvTTgtHGOiOj7S5GH8Azezithaq7ukuVfo1MQI64Eqq8ltSr1UQz4iPAojZ71gwfkSVO3FJkc' },
+            { id: 'barbara', name: 'Barbara', region: 'Mondstadt', element: 'Hydro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCTV8BOMnw220T12S1TfKXSC1S42r13mGfxvII1Qe__V-BwJUgBP_5wKn8rK15PFYhj-uCdw0RSsACMiyrlLl5Cn0adR8RrOC6nQdyvb7BWo1pBZhaSF2wPbfkQDu4OlhF-fNVEy3eBi2Ore4wepkusPra6YE6_mZsmH45BiXrp2k6fWLbQK9kc3eYfuxIzLoF6ogAmeI87lrNR4kuvwj5JXlL4sX5p_Ppn_kUz9oGmx0UlkGGxTMF_CqhmyFLsnJdvomZWic7tikU' },
+            { id: 'beidou', name: 'Beidou', region: 'Liyue', element: 'Electro', img: 'https://lh3.googleusercontent.com/aida-public/AB6AXuB2vszbKq9eV6QfWwuq6COHLO9IQzL871KbhAY0581Ihq4tNR4DFAuxYJaJ5572tvrfLTVdFgCMazRcVW3RbK8c3pD38Yy6U_UEBItpZRbhp8wiz54lTd7CV979CzE2nnMMwoi_QUj2z8IyJNHe-zlCyZXszbqKqBjnZcoTKP5Cjcy4skRNrmh3RFoxW0KK3_o6Mp0gjhm-5A2lY3aJtuhtpm54_fLUVw1QrNoSIs7R8EFwYlOBp9iADL25jZ0YJBk8iM6V5MgWN58' },
+        ];
+
+
+        // --- Components ---
+
+        const NavButton = ({ icon, label, active, onClick }) => (
+            <button 
+                onClick={onClick}
+                className={`flex flex-col items-center gap-1 ${active ? 'text-primary' : 'text-text-sub-light dark:text-text-sub-dark hover:text-primary dark:hover:text-primary'} transition-colors`}
+            >
+                <span className="material-icons-round text-2xl">{icon}</span>
+                <span className="text-[10px] font-medium">{label}</span>
+            </button>
+        );
+
+        const CharacterListItem = ({ name, region, element, img, onClick, onChat }) => (
+            <div className="bg-card-light dark:bg-card-dark p-3 rounded-2xl flex items-center gap-4 hover:bg-gray-50 dark:hover:bg-slate-800/80 transition-colors cursor-pointer border border-transparent hover:border-gray-200 dark:hover:border-slate-700 shadow-sm"
+                 onClick={onClick}>
+                <div className="w-14 h-14 rounded-full overflow-hidden flex-shrink-0 bg-gray-100 dark:bg-slate-700">
+                    <img alt={`${name} Avatar`} className="w-full h-full object-cover" src={img} 
+                         onError={(e) => { e.target.src = `https://ui-avatars.com/api/?name=${name}&background=e0e7ff&color=4338ca`; }}/>
+                </div>
+                <div className="flex-1 min-w-0">
+                    <h3 className="font-semibold text-text-main-light dark:text-text-main-dark text-base">{name}</h3>
+                    <p className="text-sm text-text-sub-light dark:text-text-sub-dark truncate">{region} • {element}</p>
+                </div>
+                <div 
+                    onClick={(e) => { e.stopPropagation(); onChat(); }}
+                    className="w-8 h-8 rounded-full bg-gray-100 dark:bg-slate-700/50 flex items-center justify-center text-gray-400 dark:text-slate-500 hover:text-primary hover:bg-primary/10 transition-colors">
+                    <span className="material-icons-round text-lg">chat_bubble_outline</span>
+                </div>
+            </div>
+        );
+
+        // --- Screen 1: Character List (Home) ---
+        const CharacterListScreen = () => {
+            const navigate = useNavigate();
+            const [searchTerm, setSearchTerm] = useState('');
+
+            const filteredCharacters = CHARACTERS.filter(c => c.name.toLowerCase().includes(searchTerm.toLowerCase()));
+
+            return (
+                <div className="max-w-md mx-auto min-h-screen flex flex-col relative bg-background-light dark:bg-background-dark shadow-2xl overflow-hidden border-x border-gray-200 dark:border-gray-800">
+                    <div className="h-12 w-full bg-background-light dark:bg-background-dark z-20 sticky top-0 backdrop-blur-md bg-opacity-90 dark:bg-opacity-90"></div>
+                    <header className="px-5 pb-4 bg-background-light dark:bg-background-dark sticky top-12 z-20 border-b border-gray-200 dark:border-gray-800">
+                        <div className="flex items-center gap-3 mb-5">
+                            <div className="relative w-10 h-10 rounded-xl overflow-hidden bg-gray-200 dark:bg-gray-700 shadow-sm flex-shrink-0">
+                                <img alt="App Logo" className="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCijAFMjrCJSO2xrKl-a81qcei-QZV_vWGbaXnM_XlMGS5HJUheu-T882KFf1QQ1iCHYRNAqwqIm7gx5HIXAH7q5ZQ_vhu7LWPlLWNln3ov8DfJxSz1L4h62ZkYIfS7DxvAw-E5HEeLgnwRk9z8J0I4ufIE0JvIvbB7dEqcCgkx2-51udZMoa7oEsqbiFYRZS2W8L94_7lyO6DF63KR9QdwK-zoB9epIj6XAKvbLccg81SRh4yFp9HVhEc1Ahe3nxvj9zrIr9FMUro"/>
+                            </div>
+                            <div>
+                                <h1 className="text-xl font-bold text-text-main-light dark:text-text-main-dark leading-tight">Genshin ChitChat</h1>
+                                <p className="text-xs text-text-sub-light dark:text-text-sub-dark">Talk with Teyvat's finest</p>
+                            </div>
+                            <button className="ml-auto p-2 rounded-full text-text-sub-light dark:text-text-sub-dark hover:bg-gray-200 dark:hover:bg-gray-800 transition-colors">
+                                <span className="material-icons-round">settings</span>
+                            </button>
+                        </div>
+                        <div className="relative group">
+                            <span className="absolute inset-y-0 left-3 flex items-center text-text-sub-light dark:text-text-sub-dark pointer-events-none group-focus-within:text-primary transition-colors">
+                                <span className="material-icons-round text-xl">search</span>
+                            </span>
+                            <input 
+                                className="w-full bg-input-light dark:bg-input-dark text-text-main-light dark:text-text-main-dark rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white dark:focus:bg-card-dark transition-all placeholder-gray-400 dark:placeholder-gray-500 shadow-sm" 
+                                placeholder="Search character..." 
+                                type="text"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </div>
+                        <div className="flex gap-2 mt-4 overflow-x-auto hide-scrollbar pb-1">
+                            <button className="px-4 py-1.5 rounded-full bg-primary text-white text-xs font-medium shadow-md shadow-indigo-500/20 whitespace-nowrap">All</button>
+                            <button className="px-4 py-1.5 rounded-full bg-white dark:bg-card-dark text-text-sub-light dark:text-text-sub-dark border border-gray-200 dark:border-gray-700 text-xs font-medium whitespace-nowrap hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary transition-colors">Mondstadt</button>
+                            <button className="px-4 py-1.5 rounded-full bg-white dark:bg-card-dark text-text-sub-light dark:text-text-sub-dark border border-gray-200 dark:border-gray-700 text-xs font-medium whitespace-nowrap hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary transition-colors">Liyue</button>
+                            <button className="px-4 py-1.5 rounded-full bg-white dark:bg-card-dark text-text-sub-light dark:text-text-sub-dark border border-gray-200 dark:border-gray-700 text-xs font-medium whitespace-nowrap hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary transition-colors">Inazuma</button>
+                            <button className="px-4 py-1.5 rounded-full bg-white dark:bg-card-dark text-text-sub-light dark:text-text-sub-dark border border-gray-200 dark:border-gray-700 text-xs font-medium whitespace-nowrap hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary transition-colors">Sumeru</button>
+                            <button className="px-4 py-1.5 rounded-full bg-white dark:bg-card-dark text-text-sub-light dark:text-text-sub-dark border border-gray-200 dark:border-gray-700 text-xs font-medium whitespace-nowrap hover:border-primary dark:hover:border-primary hover:text-primary dark:hover:text-primary transition-colors">Fontaine</button>
+                        </div>
+                    </header>
+                    
+                    <main className="flex-1 overflow-y-auto px-4 pt-2 pb-24 hide-scrollbar">
+                        <div className="flex justify-between items-center mb-3 mt-2 px-1">
+                            <h2 className="text-sm font-semibold text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider">Recents</h2>
+                        </div>
+                        
+                        {/* Featured Recent (Albedo) */}
+                        <div 
+                            onClick={() => navigate(`/chat/${ALBEDO_DATA.id}`)}
+                            className="mb-6 relative group cursor-pointer"
+                        >
+                            <div className="absolute inset-0 bg-primary opacity-10 dark:opacity-20 rounded-2xl blur-sm group-hover:opacity-20 transition-opacity"></div>
+                            <div className="relative bg-primary bg-opacity-10 dark:bg-opacity-20 border border-primary border-opacity-20 dark:border-opacity-30 p-3 rounded-2xl flex items-center gap-4 shadow-sm hover:scale-[1.01] transition-transform duration-200">
+                                <div className="relative">
+                                    <div className="w-14 h-14 rounded-full overflow-hidden border-2 border-primary shadow-sm">
+                                        <img alt="Albedo Avatar" className="w-full h-full object-cover bg-gray-200 dark:bg-slate-700" src={ALBEDO_DATA.avatar}/>
+                                    </div>
+                                    <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white dark:border-card-dark rounded-full"></span>
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex justify-between items-baseline">
+                                        <h3 className="font-bold text-text-main-light dark:text-text-main-dark text-lg truncate">Albedo</h3>
+                                        <span className="text-xs text-primary font-medium">Active</span>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span className="text-xs text-text-sub-light dark:text-text-sub-dark truncate">Mondstadt • Geo</span>
+                                    </div>
+                                    <p className="text-xs text-text-sub-light dark:text-text-sub-dark mt-1 line-clamp-1 opacity-80">Shall we explore the mysteries...</p>
+                                </div>
+                                <div 
+                                    onClick={(e) => { e.stopPropagation(); navigate(`/profile/${ALBEDO_DATA.id}`); }}
+                                    className="self-center p-2"
+                                >
+                                    <span className="material-icons-round text-primary text-opacity-70">info</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-between items-center mb-3 px-1">
+                            <h2 className="text-sm font-semibold text-text-sub-light dark:text-text-sub-dark uppercase tracking-wider">All Characters</h2>
+                            <span className="text-xs text-text-sub-light dark:text-text-sub-dark bg-gray-200 dark:bg-slate-800 px-2 py-0.5 rounded-md">{filteredCharacters.length}</span>
+                        </div>
+                        
+                        <div className="space-y-3">
+                            {filteredCharacters.map(char => (
+                                <CharacterListItem 
+                                    key={char.id} 
+                                    {...char} 
+                                    onClick={() => navigate(`/profile/${char.id}`)}
+                                    onChat={() => navigate(`/chat/${char.id}`)}
+                                />
+                            ))}
+                        </div>
+                    </main>
+
+                    <nav className="absolute bottom-0 w-full bg-card-light dark:bg-card-dark border-t border-gray-200 dark:border-gray-800 pb-5 pt-3 px-6 flex justify-between items-center z-30">
+                        <NavButton icon="chat_bubble" label="Chats" active={true} />
+                        <NavButton icon="group" label="Contacts" />
+                        <NavButton icon="explore" label="Explore" />
+                        <button className="flex flex-col items-center gap-1 text-text-sub-light dark:text-text-sub-dark hover:text-primary dark:hover:text-primary transition-colors">
+                            <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-primary to-purple-500 p-[1px]">
+                                <img alt="User Profile" className="w-full h-full rounded-full object-cover border border-card-light dark:border-card-dark" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAX1rWTnKL2K9e8RJOLaEWmEu6b_cGzBmM4jhRYguPqUrjpkDqn-vZQqYSbzcD8_tjJhI7-3CDjjvwtVNRF4GvnvfIoTl1ktcfpYf8-P4-8ZCTvgnMXqY2Q_iDK7uZA08hHwKtj9VAEhA2n9BMSauU1B4-tEjE78e23xhuPx9rMS-vjDnCoDrtDFrHciiMoh79iFkPwbJxe10DyvGDJgCXtDubMRnquXSABni9R5_MxA3sOQMcqD0-KXIiaZm3tf4h2fUY2O-Nk594"/>
+                            </div>
+                            <span className="text-[10px] font-medium">Profile</span>
+                        </button>
+                    </nav>
+                    
+                    <button className="absolute bottom-20 right-4 w-12 h-12 bg-primary text-white rounded-full shadow-lg shadow-indigo-500/40 flex items-center justify-center hover:bg-primary-dark transition-colors z-30">
+                        <span className="material-icons-round">add</span>
+                    </button>
+                </div>
+            );
+        };
+
+        // --- Screen 2: Chat Screen (Albedo) ---
+        const ChatScreen = () => {
+            const navigate = useNavigate();
+            const [message, setMessage] = useState('');
+            const [history, setHistory] = useState([
+                { sender: 'albedo', text: "Hello, I'm Albedo, Chief Alchemist of the Knights of Favonius. It's a pleasure to meet someone with such curiosity. Shall we explore the mysteries of alchemy together?", time: 'Today' },
+                { sender: 'me', text: "That sounds fascinating! I've always wondered about the properties of starsilver.", time: '10:42 AM' },
+                { sender: 'albedo', text: "Ah, Starsilver. An excellent subject. It is formed by the accumulation of stellar energy in the bitter cold of Dragonspine. Its conductivity for cryo energy is quite remarkable.", time: null }
+            ]);
+
+            const handleSend = () => {
+                if(!message.trim()) return;
+                setHistory([...history, { sender: 'me', text: message, time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) }]);
+                setMessage('');
+                
+                // Mock reply
+                setTimeout(() => {
+                    setHistory(prev => [...prev, { sender: 'albedo', text: "An insightful observation. Perhaps we should conduct an experiment.", time: null }]);
+                }, 1000);
+            };
+
+            return (
+                <div className="bg-background-light dark:bg-background-dark text-gray-900 dark:text-gray-100 h-screen flex flex-col overflow-hidden max-w-md mx-auto border-x border-gray-200 dark:border-gray-800 shadow-2xl">
+                    <header className="flex-none bg-surface-light dark:bg-surface-dark border-b border-gray-200 dark:border-gray-800 px-4 py-3 z-20 shadow-sm relative">
+                        <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <button onClick={() => navigate('/')} className="p-1 -ml-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-500 dark:text-gray-400">
+                                    <span className="material-icons text-2xl">arrow_back</span>
+                                </button>
+                                <div className="relative">
+                                    <img alt="Albedo Avatar" className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800" src={ALBEDO_DATA.avatar}/>
+                                    <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-surface-light dark:border-surface-dark rounded-full"></div>
+                                </div>
+                                <div>
+                                    <h1 className="font-bold text-lg leading-tight tracking-tight">Albedo</h1>
+                                    <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
+                                        <span className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-medium">Geo</span>
+                                        <span>•</span>
+                                        <span>Mondstadt</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <button onClick={() => navigate(`/profile/${ALBEDO_DATA.id}`)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 dark:text-gray-400 transition-colors">
+                                <span className="material-icons text-2xl">info_outline</span>
+                            </button>
+                        </div>
+                        <div className="absolute top-0 right-0 left-0 flex justify-center -mt-0.5 pointer-events-none">
+                            <span className="bg-gray-100 dark:bg-gray-800 text-[10px] px-2 py-0.5 rounded-b-lg text-gray-400 dark:text-gray-500 border-t-0 border border-gray-200 dark:border-gray-700">Model: llama3.2 • Creative</span>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth bg-background-light dark:bg-background-dark relative">
+                        <div className="flex justify-center my-6">
+                            <div className="bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-gray-700 rounded-2xl p-4 max-w-xs shadow-sm text-center">
+                                <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+                                    <span className="material-icons text-primary">auto_awesome</span>
+                                </div>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    You are chatting with <strong className="text-gray-900 dark:text-white">Albedo</strong> regarding Alchemy mysteries. Ask him about his region or for a short poem.
+                                </p>
+                            </div>
+                        </div>
+                        
+                        <div className="flex justify-center">
+                            <span className="text-[10px] font-medium text-gray-400 dark:text-gray-600 uppercase tracking-widest bg-gray-200 dark:bg-gray-800 px-3 py-1 rounded-full">Today</span>
+                        </div>
+
+                        {history.map((msg, idx) => {
+                            const isMe = msg.sender === 'me';
+                            return (
+                                <div key={idx} className={`flex gap-3 max-w-[90%] ${isMe ? 'ml-auto flex-row-reverse' : ''}`}>
+                                    {isMe ? (
+                                        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-400 to-indigo-500 flex items-center justify-center text-white text-xs font-bold shadow-sm self-end mb-1">
+                                            ME
+                                        </div>
+                                    ) : (
+                                        <img alt="Albedo" className="w-8 h-8 rounded-full object-cover border border-gray-200 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 self-end mb-1 shadow-sm" src={ALBEDO_DATA.avatar}/>
+                                    )}
+                                    
+                                    <div className={`flex flex-col gap-1 ${isMe ? 'items-end' : ''}`}>
+                                        {!isMe && <span className="text-xs text-gray-500 dark:text-gray-400 ml-1">Albedo</span>}
+                                        <div className={`${isMe ? 'bg-primary text-white rounded-br-none' : 'bg-surface-light dark:bg-surface-dark border border-gray-200 dark:border-gray-700 text-gray-800 dark:text-gray-200 rounded-bl-none'} p-3.5 rounded-2xl shadow-sm`}>
+                                            <p className="leading-relaxed text-[15px]">{msg.text}</p>
+                                        </div>
+                                        {msg.time && isMe && <span className="text-[10px] text-gray-400 mr-1">Read {msg.time}</span>}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                        <div className="h-4"></div>
+                    </main>
+
+                    <footer className="flex-none bg-surface-light dark:bg-surface-dark px-4 py-3 border-t border-gray-200 dark:border-gray-800 z-20 pb-8 md:pb-3"> 
+                        <div className="relative flex items-end gap-2 bg-gray-100 dark:bg-[#0f1623] rounded-3xl p-1.5 border border-transparent focus-within:border-primary/50 focus-within:bg-white dark:focus-within:bg-[#0B1120] transition-all shadow-inner dark:shadow-none">
+                            <button className="p-2 text-gray-400 hover:text-primary dark:text-gray-500 dark:hover:text-primary transition-colors flex-shrink-0 self-center">
+                                <span className="material-icons text-2xl">add_circle</span>
+                            </button>
+                            <textarea 
+                                value={message}
+                                onChange={(e) => setMessage(e.target.value)}
+                                onKeyDown={(e) => {if(e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(); }}}
+                                className="w-full bg-transparent border-none text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-500 focus:ring-0 resize-none py-3 px-0 max-h-32 text-[16px] leading-6 scrollbar-hide" placeholder="Type a message..." rows="1" style={{minHeight: '48px'}}></textarea>
+                            <button onClick={handleSend} className="bg-primary hover:bg-primary-dark text-white rounded-full p-2.5 shadow-md flex-shrink-0 mb-0.5 transition-transform active:scale-95 flex items-center justify-center">
+                                <span className="material-icons text-[20px] transform rotate-[-45deg] relative left-0.5">send</span>
+                            </button>
+                        </div>
+                        <div className="text-center mt-2">
+                            <p className="text-[10px] text-gray-400 dark:text-gray-600">AI can make mistakes. Consider checking important information.</p>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        // --- Screen 3: Character Detail (Albedo) ---
+        const CharacterDetailScreen = () => {
+            const navigate = useNavigate();
+
+            return (
+                <div className="max-w-md mx-auto relative min-h-screen bg-background-light dark:bg-background-dark pb-24 shadow-2xl border-x border-gray-200 dark:border-gray-800">
+                    <header className="sticky top-0 z-50 bg-background-light/80 dark:bg-background-dark/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 h-16 flex items-center justify-between">
+                        <button onClick={() => navigate(-1)} className="p-2 -ml-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
+                            <span className="material-icons text-slate-600 dark:text-slate-300">arrow_back</span>
+                        </button>
+                        <h1 className="font-semibold text-lg tracking-wide">Character Info</h1>
+                        <button className="p-2 -mr-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors">
+                            <span className="material-icons text-slate-600 dark:text-slate-300">more_vert</span>
+                        </button>
+                    </header>
+                    <main className="px-5 py-6 space-y-6">
+                        <div className="flex flex-col items-center text-center space-y-4">
+                            <div className="relative">
+                                <div className="absolute inset-0 bg-primary opacity-20 blur-xl rounded-full"></div>
+                                <div className="w-32 h-32 rounded-full overflow-hidden border-4 border-surface-light dark:border-surface-dark shadow-xl relative z-10">
+                                    <img alt="Albedo Portrait" className="w-full h-full object-cover bg-[#FFE4C4]" src={ALBEDO_DATA.largeImg}/>
+                                </div>
+                                <div className="absolute bottom-0 right-0 z-20 bg-surface-light dark:bg-surface-dark p-1.5 rounded-full shadow-md border border-slate-100 dark:border-slate-700">
+                                    <span className="material-icons text-yellow-600 dark:text-yellow-500 text-xl">landscape</span>
+                                </div>
+                            </div>
+                            <div className="space-y-1">
+                                <h2 className="text-3xl font-bold text-slate-900 dark:text-white">Albedo</h2>
+                                <p className="text-slate-500 dark:text-slate-400 font-medium">Mondstadt • Geo</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap justify-center gap-3">
+                            <div className="flex items-center space-x-1 px-3 py-1.5 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 rounded-lg text-sm font-semibold border border-yellow-200 dark:border-yellow-800/50">
+                                <span className="material-icons text-base">star</span>
+                                <span>5 Stars</span>
+                            </div>
+                            <div className="flex items-center space-x-1 px-3 py-1.5 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-lg text-sm font-semibold border border-amber-200 dark:border-amber-800/50">
+                                <span className="material-icons text-base">landscape</span>
+                                <span>Geo</span>
+                            </div>
+                            <div className="flex items-center space-x-1 px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 rounded-lg text-sm font-semibold border border-blue-200 dark:border-blue-800/50">
+                                <span className="material-icons text-base">location_on</span>
+                                <span>Mondstadt</span>
+                            </div>
+                        </div>
+                        <div className="bg-surface-light dark:bg-surface-dark rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+                            <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 flex items-center">
+                                <span className="material-icons mr-2 text-primary text-xl">person</span>
+                                About
+                            </h3>
+                            <p className="text-slate-600 dark:text-slate-300 leading-relaxed text-sm">
+                                {ALBEDO_DATA.longDesc}
+                            </p>
+                        </div>
+                        <div className="bg-surface-light dark:bg-surface-dark rounded-2xl p-5 shadow-sm border border-slate-200 dark:border-slate-800 space-y-3">
+                            <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 flex items-center">
+                                <span className="material-icons mr-2 text-primary text-xl">auto_stories</span>
+                                Background
+                            </h3>
+                            <div className="space-y-3">
+                                {ALBEDO_DATA.bgPoints.map((point, idx) => (
+                                    <div key={idx} className="flex items-start">
+                                        <div className="w-1.5 h-1.5 mt-2 rounded-full bg-slate-400 dark:bg-slate-500 mr-3 flex-shrink-0"></div>
+                                        <p className="text-slate-600 dark:text-slate-300 text-sm">{point}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 rounded-2xl p-5 shadow-sm border border-indigo-100 dark:border-indigo-800/30 space-y-3">
+                            <h3 className="text-lg font-semibold text-indigo-900 dark:text-indigo-200 flex items-center">
+                                <span className="material-icons mr-2 text-indigo-500 dark:text-indigo-400 text-xl">lightbulb</span>
+                                Conversation Tips
+                            </h3>
+                            <p className="text-slate-600 dark:text-slate-300 text-sm italic">
+                                "Ask Albedo about his region or for a short poem. He enjoys discussing alchemy and the nature of life."
+                            </p>
+                        </div>
+                    </main>
+                    <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-background-light via-background-light to-transparent dark:from-background-dark dark:via-background-dark dark:to-transparent pt-10 pointer-events-none">
+                        <div className="max-w-md mx-auto flex gap-3 pointer-events-auto">
+                            <button className="flex-1 bg-surface-light dark:bg-surface-dark text-slate-700 dark:text-slate-200 font-semibold py-3.5 px-6 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2 active:scale-95 transition-transform">
+                                <span className="material-icons text-xl">favorite_border</span>
+                                Like
+                            </button>
+                            <button 
+                                onClick={() => navigate(`/chat/${ALBEDO_DATA.id}`)}
+                                className="flex-[2] bg-primary text-white font-semibold py-3.5 px-6 rounded-xl shadow-lg shadow-primary/30 flex items-center justify-center gap-2 active:scale-95 transition-transform">
+                                <span className="material-icons text-xl">chat_bubble_outline</span>
+                                Start Chat
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- App Wrapper ---
+        const App = () => {
+            return (
+                <MemoryRouter>
+                    <Routes>
+                        <Route path="/" element={<CharacterListScreen />} />
+                        <Route path="/chat/:id" element={<ChatScreen />} />
+                        <Route path="/profile/:id" element={<CharacterDetailScreen />} />
+                    </Routes>
+                </MemoryRouter>
+            );
+        };
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
